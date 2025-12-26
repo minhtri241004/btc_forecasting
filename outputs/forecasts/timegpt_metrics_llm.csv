@@ -1,0 +1,3 @@
+id,metric,close_pred
+BTC,mae,5806.749375000001
+BTC,smape,0.025945302766683703

@@ -1,0 +1,8 @@
+# Features Engineering
+python -B main.py --feature_engineering
+
+# LLM Features
+python -B main.py --llm_feature
+
+# Forecasting with TimeGPT
+python -B main.py --run_timeGPT

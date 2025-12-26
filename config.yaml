@@ -1,0 +1,76 @@
+# =====================================
+# PROJECT 
+# =====================================
+project:
+  name: "BTC/USD Forecasting with LLMs and TimeGPT"
+  random_seed: 42
+
+# =====================================
+# PATH 
+# =====================================
+paths:
+  root_dir: "."
+  data_dir: "data"
+  raw_data_dir: "data/raw"
+  processed_data_dir: "data/processed"
+  output_dir: "outputs"
+  figure_dir: "outputs/figures"
+  forecast_dir: "outputs/forecasts"
+
+# =====================================
+# API KEY
+# =====================================
+key:
+  gemini_api_key: ""
+  nixtla_api_key: ""
+
+# =====================================
+# DATA 
+# =====================================
+data:
+  raw_file: "data/raw/BTC_USD.csv"
+  feature_file: "data/processed/BTC_USD_features.csv"
+  feature_llm_file: "data/processed/BTC_USD_features_llm.csv"
+
+  time_column: "datetime"
+  target_column: "close"
+
+# =====================================
+# FEATURE ENGINEERING
+# =====================================
+feature_engineering:
+  sma_windows: [7, 14, 30]
+  ema_windows: [7, 14, 30]
+  rsi_period: 14
+  volatility_window: 14
+  return_lag: 1
+
+  add_time_features: true
+
+# =========================
+# MODEL
+# =========================
+model:
+  LLM_model: "gemini-2.5-flash"
+
+# =========================
+# LLM FEATURE ENGINEERING
+# =========================
+llm_feature:
+  enabled: true
+
+  context_window: 32      
+  batch_size: 25     
+  start_row: 32
+
+  max_calls_this_run: 20
+  max_calls_per_day: 20
+  max_calls_per_minute: 5
+
+  output_columns:
+    market_regime: true
+    llm_risk_score: true
+
+  fallback:
+    market_regime: "sideways"
+    risk_score: 0.5
