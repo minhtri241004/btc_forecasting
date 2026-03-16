@@ -1,174 +1,317 @@
-===============================================
-------BTC Forecasting with LLM & TimeGPT------
-===============================================
+# 🚀 BTC Forecasting with LLM & TimeGPT
 
-Dự án này tập trung vào "dự báo giá Bitcoin (BTC/USD)" bằng cách kết hợp:
+This project explores **Bitcoin price forecasting (BTC/USD)** by combining:
 
-1. Feature engineering truyền thống (technical indicators)
-2. LLM (Gemini) để sinh feature ngữ cảnh thị trường
-3. TimeGPT (Nixtla) để dự báo chuỗi thời gian với exogenous variables
-4. Phân tích "feature contributions (SHAP)" để giải thích mô hình
+* Traditional **technical indicators**
+* **Large Language Models (LLM)** for contextual market features
+* **TimeGPT (Nixtla)** for time-series forecasting
+* **SHAP explainability** for feature contribution analysis
 
+The goal is to investigate whether **LLM-generated market context features** can improve the forecasting performance of TimeGPT.
 
-===============================================
-        ------Mục tiêu dự án------
-===============================================
+---
 
-1. Xây dựng pipeline dự báo giá BTC end-to-end
-2. So sánh hiệu quả giữa:
-   * TimeGPT "không dùng LLM features"
-   * TimeGPT "có dùng LLM features"
-3. Phân tích mức độ đóng góp của từng feature (kể cả LLM feature)
-4. Thiết kế hệ thống "resumable & tiết kiệm quota API"
+# 📌 Project Objectives
 
+This project aims to:
 
-===============================================
-        ------Tổng quan pipeline------
-===============================================
+1. Build an **end-to-end BTC forecasting pipeline**
+2. Compare forecasting performance between:
 
+   * **TimeGPT without LLM features**
+   * **TimeGPT with LLM features**
+3. Analyze **feature contributions using SHAP**
+4. Design a **resumable pipeline** to avoid wasting API quota
+
+---
+
+# 🧠 Project Pipeline
+
+```
 Raw BTC Data
    │
    ▼
-Feature Engineering (SMA, EMA, RSI, Volatility, Return, ...)
+Feature Engineering
+(SMA, EMA, RSI, Volatility, Returns)
    │
    ├──► LLM Feature Generator (Gemini)
-   │        ├─ market_regime (bear / sideways / bull)
-   │        └─ llm_risk_score ∈ [0, 1]
+   │       ├─ market_regime  → bear / sideways / bull
+   │       └─ llm_risk_score → [0,1]
    │
    ▼
 TimeGPT Forecasting (Nixtla)
    │
-   ├─ Không dùng LLM features
-   └─ Có dùng LLM features
+   ├─ Without LLM features
+   └─ With LLM features
    │
    ▼
 Evaluation + SHAP Analysis
+```
 
+---
 
-===============================================
-        ------Cấu trúc thư mục------
-===============================================
+# 📂 Project Structure
 
+```
 btc_forecasting/
+│
 ├── data/
 │   ├── raw/
-│   │   ├── BTC_USD.csv       # File csv thô
-│   ├── processed/            
-│   │   ├── BTC_USD_features.csv     # Đã thêm features
-│   │   └── BTC_USD_features_llm.csv   # Đã thêm features + features_llm
+│   │   └── BTC_USD.csv
+│   │
+│   └── processed/
+│       ├── BTC_USD_features.csv
+│       └── BTC_USD_features_llm.csv
 │
 ├── src/
-│   ├── feature_engineering.py   # Sinh technical indicators
-│   ├── llm_feature.py           # Sinh LLM features (Gemini)
-│   ├── run_timeGPT.py           # Chạy TimeGPT + SHAP
+│   ├── feature_engineering.py
+│   ├── llm_feature.py
+│   ├── run_timeGPT.py
 │   └── utils/
 │
 ├── outputs/
-│   ├── forecasts/               # CSV kết quả forecast & metrics
-│   └── figures/                 # Biểu đồ & SHAP plots
+│   ├── forecasts/
+│   └── figures/
 │
-├── config.yaml                  # Cấu hình project
-├── main.py                      # Entry point
-├── requirements.txt                      # Yêu cầu thư viện            
+├── config.yaml
+├── main.py
+├── requirements.txt
 └── README.md
+```
 
+---
 
-===============================================
-        ------Feature Engineering------
-===============================================
+# ⚙️ Feature Engineering
 
-1. Technical features
+## 1️⃣ Technical Indicators
 
-- sma_7, sma_14, sma_30
-- ema_7, ema_14, ema_30
-- rsi
-- volatility
-- return_lag_1
-- Time features: day, week, month, year
+The following indicators are generated from BTC price data:
 
-2. LLM-generated features (Gemini)
+* **SMA**: sma_7, sma_14, sma_30
+* **EMA**: ema_7, ema_14, ema_30
+* **RSI**
+* **Volatility**
+* **Return lag**
+* **Time-based features**
 
-| Feature          | Mô tả                                                |
-| ---------------- | ---------------------------------------------------- |
-| market_regime  | Regime thị trường: bear (-1), sideways (0), bull (1) |
-| llm_risk_score | Đánh giá rủi ro thị trường ∈ [0,1]                   |
+| Feature | Description  |
+| ------- | ------------ |
+| day     | day of month |
+| week    | week of year |
+| month   | month index  |
+| year    | year         |
 
-- LLM feature được sinh theo "batch + context window" và hỗ trợ "resume khi hết quota".
+---
 
+## 🤖 LLM Generated Features
 
-===============================================
-        ------LLM Feature Generator------
-===============================================
+Market context features generated using **Gemini (Google AI Studio)**.
 
-- Model: "Gemini (Google AI Studio)"
-- Input:
-  + Context window: giá, return, volatility, RSI trong quá khứ
-  + Target window: các ngày cần sinh feature
-- Output: JSON array chuẩn hóa
-- Cơ chế fallback khi lỗi hoặc output không hợp lệ
+| Feature        | Description                                                     |
+| -------------- | --------------------------------------------------------------- |
+| market_regime  | Market regime classification: bear (-1), sideways (0), bull (1) |
+| llm_risk_score | Market risk estimation ∈ [0,1]                                  |
 
-File: src/llm_feature.py
+### LLM Input
 
+* Historical BTC price
+* Return
+* Volatility
+* RSI
 
-===============================================
-        ------TimeGPT Forecasting------
-===============================================
+### LLM Output
 
-- Model: "TimeGPT (Nixtla)"
-- Horizon: h = 8
-- Có 2 chế độ:
+Normalized JSON output:
 
-1. Không dùng LLM features
-bash
+```
+[
+  {
+    "date": "2023-01-01",
+    "market_regime": 1,
+    "llm_risk_score": 0.32
+  }
+]
+```
+
+### LLM Design
+
+The LLM pipeline supports:
+
+* **Batch processing**
+* **Context window**
+* **Resume when API quota is exceeded**
+* **Output validation + fallback**
+
+File:
+
+```
+src/llm_feature.py
+```
+
+---
+
+# ⏳ Time Series Forecasting (TimeGPT)
+
+Model used:
+
+**TimeGPT — Nixtla**
+
+Forecast horizon:
+
+```
+h = 8
+```
+
+Two experiment settings:
+
+### 1️⃣ TimeGPT without LLM features
+
+```
 python main.py --run_timeGPT
+```
 
-2. Có dùng LLM features
-bash
+### 2️⃣ TimeGPT with LLM features
+
+```
 python main.py --run_timeGPT --llm
+```
 
+---
 
-===============================================
-    ------Evaluation & Explainability------
-===============================================
+# 📊 Evaluation
 
-1. Metrics
-- MAE
-- SMAPE
+Two metrics are used:
 
-2. SHAP (Feature Contributions)
+| Metric | Description                              |
+| ------ | ---------------------------------------- |
+| MAE    | Mean Absolute Error                      |
+| SMAPE  | Symmetric Mean Absolute Percentage Error |
 
-- Phân tích mức độ đóng góp của từng feature vào dự báo
-- Lưu cả:
-  + CSV SHAP values
-  + SHAP bar plot
+---
 
-Output:
+# 🔎 Explainability (SHAP)
 
+We analyze **feature contributions** to understand which variables drive predictions.
+
+Generated outputs:
+
+* **SHAP values (CSV)**
+* **SHAP bar plots**
+
+Example outputs:
+
+```
 outputs/
+│
 ├── forecasts/
 │   ├── timegpt_preds_exog.csv
 │   ├── timegpt_preds_exog_llm.csv
 │   ├── timegpt_exog_shap.csv
 │   ├── timegpt_exog_shap_llm.csv
-│   └── timegpt_metrics.csv
+│   ├── timegpt_metrics.csv
 │   └── timegpt_metrics_llm.csv
 │
-├── figures/
-│   ├── timegpt_actual_vs_pred.png
-│   ├── timegpt_actual_vs_pred_llm.png
-│   └── timegpt_shap_bar.png
-│   └── timegpt_shap_bar_llm.png
+└── figures/
+    ├── timegpt_actual_vs_pred.png
+    ├── timegpt_actual_vs_pred_llm.png
+    ├── timegpt_shap_bar.png
+    └── timegpt_shap_bar_llm.png
+```
 
+---
 
-===============================================
-        ------Cách chạy nhanh------
-===============================================
+# ⚡ Quick Start
 
-1. Feature engineering
+## 1️⃣ Install dependencies
+
+```
+pip install -r requirements.txt
+```
+
+---
+
+## 2️⃣ Feature Engineering
+
+```
 python main.py --feature_engineering
+```
 
-2. Sinh LLM features (lưu ý: có thể resume)
+This step generates:
+
+```
+BTC_USD_features.csv
+```
+
+---
+
+## 3️⃣ Generate LLM Features (Gemini)
+
+```
 python main.py --llm_feature
+```
 
-3. TimeGPT không dùng LLM   # Thay đổi boolean trong main.py để chạy llm
-python main.py --run_timeGPT 
+This step generates:
+
+```
+BTC_USD_features_llm.csv
+```
+
+Supports **resume when API quota is exceeded**.
+
+---
+
+## 4️⃣ Run TimeGPT Forecasting
+
+### Without LLM features
+
+```
+python main.py --run_timeGPT
+```
+
+### With LLM features
+
+```
+python main.py --run_timeGPT --llm
+```
+
+---
+
+# 📈 Expected Results
+
+This project evaluates whether **LLM-generated market context features** can improve BTC price forecasting.
+
+Comparison:
+
+| Model         | Features                            |
+| ------------- | ----------------------------------- |
+| TimeGPT       | Technical indicators                |
+| TimeGPT + LLM | Technical indicators + LLM features |
+
+Results include:
+
+* Forecast plots
+* SHAP feature importance
+* MAE / SMAPE comparison
+
+---
+
+# 🔮 Future Improvements
+
+Possible future work:
+
+* Add **news sentiment features**
+* Use **Crypto Twitter sentiment**
+* Apply **RAG-based market context retrieval**
+* Compare with other models:
+
+  * Transformer
+  * TFT (Temporal Fusion Transformer)
+  * PatchTST
+
+---
+
+# 👨‍💻 Author
+
+Ngô Phan Minh Trí.
+
+---
